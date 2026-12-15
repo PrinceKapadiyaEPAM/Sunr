@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { readSheet } from 'read-excel-file/node';
-import { autoMapColumns, createPdfFilename, FIELDS, getMissingFieldLabels, mapSheetRows, normalizeHeader } from './data.js';
+import { autoMapColumns, createPdfFilename, FIELDS, getMissingFieldLabels, getSelectedRows, mapSheetRows, normalizeHeader } from './data.js';
 import { createContractPdf } from './pdf.js';
 import { createContractWorkbook } from './xlsx.js';
 
@@ -31,7 +31,18 @@ test('reports blank fields without enforcing them as required', () => {
 });
 
 test('creates safe, deterministic PDF filenames', () => {
-  assert.equal(createPdfFilename({ contractNo: '100/2', sellerName: 'Acme Fabrics' }, 0), 'Contract-100-2-Acme-Fabrics-row-1.pdf');
+  assert.equal(createPdfFilename({ contractNo: '100/2', sellerName: 'Acme Fabrics' }), '100_2_Acme_Fabrics.pdf');
+  assert.equal(createPdfFilename({ contractNo: '', sellerName: '' }), 'unknown_unknown.pdf');
+});
+
+test('filters batch rows to only selected Excel row numbers', () => {
+  const rows = [
+    { _rowNumber: 2, contractNo: '100' },
+    { _rowNumber: 3, contractNo: '101' },
+    { _rowNumber: 4, contractNo: '102' },
+  ];
+  assert.deepEqual(getSelectedRows(rows, new Set([2, 4])), [rows[0], rows[2]]);
+  assert.deepEqual(getSelectedRows(rows, new Set()), []);
 });
 
 test('generates exactly one A4 landscape PDF page', async () => {

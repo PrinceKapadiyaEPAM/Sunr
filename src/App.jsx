@@ -16,7 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { autoMapColumns, createPdfFilename, EMPTY_CONTRACT, FIELDS, getMissingFieldLabels, mapSheetRows } from './data.js';
+import { autoMapColumns, createPdfFilename, EMPTY_CONTRACT, FIELDS, getMissingFieldLabels, getSelectedRows, mapSheetRows } from './data.js';
 
 const HEADER_COPY = [
   { title: 'SUUNRISE TEXTILE MILLS LLP', className: 'paper-title' },
@@ -56,7 +56,7 @@ function ContractPreview({ values }) {
       <section className="paper-remarks">
         <div className="remarks-title">REMARKS</div>
         <div>1) Any type of deduction shortage is not acceptable without our permission</div>
-        <div>2)brokerage deduction will not be accepted in bill payment</div>
+        <div>2) Brokerage deduction will not be accepted in bill payment</div>
       </section>
       <p className="paper-confirm">So please confirm us by duly signed and stamped by you for our records</p>
       <footer className="paper-signatures"><span>BUYER'S SIGN</span><span>AGENT SIGN</span><span>SALER'S SIGN</span></footer>
@@ -72,6 +72,7 @@ function App() {
   const [headers, setHeaders] = useState([]);
   const [sheetRows, setSheetRows] = useState([]);
   const [mapping, setMapping] = useState({});
+  const [selectedRows, setSelectedRows] = useState(() => new Set());
   const [batchFiles, setBatchFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -80,6 +81,7 @@ function App() {
 
   const mappedRows = useMemo(() => mapSheetRows(headers, sheetRows, mapping), [headers, sheetRows, mapping]);
   const blankCount = useMemo(() => getMissingFieldLabels(contract).length, [contract]);
+  const mappedFieldCount = useMemo(() => FIELDS.filter(({ id }) => mapping[id] !== '' && mapping[id] != null).length, [mapping]);
 
   function updateField(id, value) {
     setContract((previous) => ({ ...previous, [id]: value }));
@@ -118,6 +120,7 @@ function App() {
     setHeaders(nextHeaders);
     setSheetRows(rows);
     setMapping(autoMapColumns(nextHeaders));
+    setSelectedRows(new Set(rows.map(({ sourceNumber }) => sourceNumber)));
     setBatchFiles([]);
     setError('');
     setNotice(`Loaded ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} from “${selectedSheet}”.`);
@@ -156,6 +159,7 @@ function App() {
     setHeaders([]);
     setSheetRows([]);
     setMapping({});
+    setSelectedRows(new Set());
     setBatchFiles([]);
     setError('');
     setNotice('Workbook removed from this session.');
@@ -169,7 +173,7 @@ function App() {
     try {
       const { createContractPdf } = await import('./pdf.js');
       const bytes = await createContractPdf(contract);
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), createPdfFilename(contract, 0));
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), createPdfFilename(contract));
       setNotice('Your one-page contract PDF is ready and downloading.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The PDF could not be created.');
@@ -179,8 +183,9 @@ function App() {
   }
 
   async function generateBatch() {
-    if (!mappedRows.length) {
-      setError('There are no data rows to generate.');
+    const rowsToGenerate = getSelectedRows(mappedRows, selectedRows);
+    if (!rowsToGenerate.length) {
+      setError('Select at least one spreadsheet row to generate PDFs.');
       return;
     }
     setBusy(true);
@@ -189,11 +194,11 @@ function App() {
     try {
       const files = [];
       const { createContractPdf } = await import('./pdf.js');
-      for (let index = 0; index < mappedRows.length; index += 1) {
-        const row = mappedRows[index];
+      for (let index = 0; index < rowsToGenerate.length; index += 1) {
+        const row = rowsToGenerate[index];
         const bytes = await createContractPdf(row);
         files.push({
-          name: createPdfFilename(row, index),
+          name: createPdfFilename(row),
           blob: new Blob([bytes], { type: 'application/pdf' }),
           contract: row,
           rowNumber: row._rowNumber,
@@ -212,6 +217,21 @@ function App() {
     batchFiles.forEach((file, index) => {
       window.setTimeout(() => downloadBlob(file.blob, file.name), index * 250);
     });
+  }
+
+  function toggleRow(rowNumber) {
+    setSelectedRows((previous) => {
+      const next = new Set(previous);
+      if (next.has(rowNumber)) next.delete(rowNumber);
+      else next.add(rowNumber);
+      return next;
+    });
+    setBatchFiles([]);
+  }
+
+  function selectAllRows(shouldSelect) {
+    setSelectedRows(shouldSelect ? new Set(mappedRows.map(({ _rowNumber }) => _rowNumber)) : new Set());
+    setBatchFiles([]);
   }
 
   async function downloadWorkbook(includeSample) {
@@ -316,28 +336,50 @@ function App() {
                       <CheckCircle2 className="success-icon" size={19} />
                     </div>
                       {workbook.sheets.length > 1 && <label className="field sheet-select"><span>Worksheet</span><span className="select-wrap"><select value={sheetName} onChange={(event) => readWorksheet(workbook.sheets, event.target.value)}>{workbook.sheets.map(({ sheet }) => <option key={sheet}>{sheet}</option>)}</select><ChevronDown size={16} /></span></label>}
-                    <div className="mapping-heading"><div><div className="step-label">02 <span>·</span> COLUMN MAPPING</div><h3>Match your columns</h3></div><span className="auto-match"><Check size={13} /> Auto-matched</span></div>
-                    <div className="mapping-list">
-                      {FIELDS.map((field) => (
-                        <label className="mapping-row" key={field.id}>
-                          <span>{field.label}</span>
-                          <span className="select-wrap"><select value={mapping[field.id] ?? ''} onChange={(event) => { setMapping((previous) => ({ ...previous, [field.id]: event.target.value })); setBatchFiles([]); }}>
-                            <option value="">Not mapped</option>
-                            {headers.map((header, index) => <option value={String(index)} key={`${index}-${header}`}>{header}</option>)}
-                          </select><ChevronDown size={15} /></span>
-                        </label>
-                      ))}
+                    <details className="mapping-disclosure">
+                      <summary className="mapping-summary">
+                        <span>
+                          <span className="step-label">02 <span>·</span> COLUMN MAPPING</span>
+                          <span className="mapping-title">Match your columns</span>
+                        </span>
+                        <span className="mapping-summary-meta">
+                          {mappedFieldCount === FIELDS.length
+                            ? <span className="auto-match"><Check size={13} /> Auto-matched</span>
+                            : <span className="mapping-count">{mappedFieldCount} of {FIELDS.length} mapped</span>}
+                          <ChevronDown className="mapping-chevron" size={17} />
+                        </span>
+                      </summary>
+                      <div className="mapping-list">
+                        {FIELDS.map((field) => (
+                          <label className="mapping-row" key={field.id}>
+                            <span>{field.label}</span>
+                            <span className="select-wrap"><select value={mapping[field.id] ?? ''} onChange={(event) => { setMapping((previous) => ({ ...previous, [field.id]: event.target.value })); setBatchFiles([]); }}>
+                              <option value="">Not mapped</option>
+                              {headers.map((header, index) => <option value={String(index)} key={`${index}-${header}`}>{header}</option>)}
+                            </select><ChevronDown size={15} /></span>
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                    <div className="preview-heading"><div><div className="step-label">03 <span>·</span> SELECT CONTRACTS</div><h3>Choose rows to generate</h3></div></div>
+                    <div className="selection-toolbar">
+                      <span>{selectedRows.size} of {mappedRows.length} rows selected</span>
+                      <div>
+                        <button type="button" className="text-button" onClick={() => selectAllRows(true)}>Select all</button>
+                        <button type="button" className="text-button" onClick={() => selectAllRows(false)}>Clear</button>
+                      </div>
                     </div>
-                    <div className="preview-heading"><div><div className="step-label">03 <span>·</span> QUICK PREVIEW</div><h3>First few rows</h3></div></div>
-                    <div className="table-wrap"><table><thead><tr><th>Row</th><th>Contract no.</th><th>Seller</th><th>Buyer</th><th>Rate</th></tr></thead><tbody>
-                      {mappedRows.slice(0, 4).map((row, index) => <tr key={row._rowNumber}><td>{index + 1}</td><td>{row.contractNo || <span className="empty-value">—</span>}</td><td>{row.sellerName || <span className="empty-value">—</span>}</td><td>{row.buyerName || <span className="empty-value">—</span>}</td><td>{row.rate || <span className="empty-value">—</span>}</td></tr>)}
+                    <div className="table-wrap selection-table-wrap"><table><thead><tr><th><span className="visually-hidden">Select</span></th><th>Row</th><th>Contract no.</th><th>Seller</th><th>Buyer</th><th>Rate</th></tr></thead><tbody>
+                      {mappedRows.map((row) => <tr key={row._rowNumber} className={selectedRows.has(row._rowNumber) ? 'selected-row' : ''}>
+                        <td><input className="row-checkbox" type="checkbox" checked={selectedRows.has(row._rowNumber)} onChange={() => toggleRow(row._rowNumber)} aria-label={`Select Excel row ${row._rowNumber}`} /></td>
+                        <td>{row._rowNumber}</td><td>{row.contractNo || <span className="empty-value">—</span>}</td><td>{row.sellerName || <span className="empty-value">—</span>}</td><td>{row.buyerName || <span className="empty-value">—</span>}</td><td>{row.rate || <span className="empty-value">—</span>}</td>
+                      </tr>)}
                     </tbody></table></div>
-                    {mappedRows.length > 4 && <div className="more-rows">+ {mappedRows.length - 4} more {mappedRows.length - 4 === 1 ? 'row' : 'rows'} included</div>}
-                    <div className="soft-warning batch-warning"><Info size={15} /><span>Blank values are allowed. Review your column mapping and row data before generating.</span></div>
+                    <div className="soft-warning batch-warning"><Info size={15} /><span>Blank values are allowed. Only selected rows will generate PDFs.</span></div>
                     <div className="form-actions batch-actions">
-                      <button className="primary-button" type="button" disabled={busy || mappedRows.length === 0} onClick={generateBatch}>
+                      <button className="primary-button" type="button" disabled={busy || selectedRows.size === 0} onClick={generateBatch}>
                         {busy ? <LoaderCircle className="spin" size={17} /> : <FileText size={17} />}
-                        {busy ? 'Creating PDFs…' : `Create ${mappedRows.length} PDF${mappedRows.length === 1 ? '' : 's'}`}
+                        {busy ? 'Creating PDFs…' : `Create ${selectedRows.size} PDF${selectedRows.size === 1 ? '' : 's'}`}
                         {!busy && <ArrowRight size={16} />}
                       </button>
                       <span className="action-caption">One separate PDF per row</span>

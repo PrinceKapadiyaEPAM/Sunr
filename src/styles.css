@@ -46,7 +46,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .mode-tab:hover { color: var(--green); }
 .mode-tab.active { color: var(--green); border-bottom-color: #3b8057; }
 .editor-content { padding: 25px 27px 24px; }
-.section-heading, .mapping-heading, .preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.section-heading, .preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .step-label { gap: 7px; font-size: 9px; letter-spacing: .9px; }
 .step-label > span { color: #b4c0b8; }
 .section-heading h2, .preview-topline h2 { margin: 6px 0 0; font: 700 20px 'Segoe UI', sans-serif; letter-spacing: -.65px; color: #183728; }
@@ -116,10 +116,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .select-wrap { position: relative; display: block; min-width: 0; }
 .select-wrap select { appearance: none; padding-right: 28px; cursor: pointer; }
 .select-wrap > svg { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #809087; }
-.mapping-heading { align-items: end; padding-bottom: 9px; }
-.mapping-heading h3, .preview-heading h3 { margin: 5px 0 0; font: 700 14px 'Segoe UI', sans-serif; letter-spacing: -.25px; }
+.preview-heading h3 { margin: 5px 0 0; font: 700 14px 'Segoe UI', sans-serif; letter-spacing: -.25px; }
 .auto-match { display: inline-flex; align-items: center; gap: 4px; color: #48815a; font-size: 9px; font-weight: 600; }
+.mapping-disclosure { margin-top: 17px; border: 1px solid #e7ece8; border-radius: 7px; background: #fbfcfb; }
+.mapping-summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; cursor: pointer; list-style: none; }
+.mapping-summary::-webkit-details-marker { display: none; }
+.mapping-summary::marker { content: ''; }
+.mapping-title { display: block; margin-top: 4px; color: #263d2e; font: 700 13px 'Segoe UI', sans-serif; }
+.mapping-summary-meta { display: flex; align-items: center; gap: 10px; }
+.mapping-count { color: #78877d; font-size: 9px; font-weight: 600; white-space: nowrap; }
+.mapping-chevron { color: #74857a; transition: transform .18s ease; }
+.mapping-disclosure[open] .mapping-chevron { transform: rotate(180deg); }
 .mapping-list { border: 1px solid #e7ece8; border-radius: 7px; overflow: hidden; }
+.mapping-disclosure .mapping-list { margin: 0 8px 8px; }
 .mapping-row { min-height: 38px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; padding: 5px 10px; border-bottom: 1px solid #edf0ed; }
 .mapping-row:last-child { border-bottom: 0; }
 .mapping-row > span:first-child { color: #57665c; font-size: 10px; }
@@ -127,12 +136,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .mapping-row .select-wrap > svg { right: 7px; width: 13px; }
 .preview-heading { margin-top: 20px; }
 .preview-heading h3 { margin-bottom: 9px; }
+.selection-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px 8px; color: #78877d; font-size: 9px; }
+.selection-toolbar > div { display: flex; gap: 12px; }
+.selection-toolbar .text-button { font-size: 9px; padding: 3px 0; }
 .table-wrap { overflow-x: auto; border: 1px solid #e7ece8; border-radius: 6px; }
+.selection-table-wrap { max-height: 250px; overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: 9px; }
 th { background: #f7f9f7; color: #758279; font-size: 8px; font-weight: 600; }
+.selection-table-wrap th { position: sticky; top: 0; z-index: 1; }
 th, td { padding: 8px 7px; border-bottom: 1px solid #edf0ed; white-space: nowrap; }
 td { color: #45544a; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
 tbody tr:last-child td { border-bottom: 0; }
+.selection-table-wrap .selected-row { background: #f5faf5; }
+.row-checkbox { width: 13px; height: 13px; margin: 0; accent-color: #317653; vertical-align: middle; cursor: pointer; }
 .empty-value { color: #b0bbb3; }
 .more-rows { text-align: right; color: #87938a; font-size: 9px; padding-top: 7px; }
 .batch-warning { align-items: flex-start; line-height: 1.45; }

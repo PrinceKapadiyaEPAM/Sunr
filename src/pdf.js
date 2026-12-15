@@ -74,7 +74,7 @@ export async function createContractPdf(contract) {
   page.drawText('1) Any type of deduction shortage is not acceptable without our permission', {
     x: 43, y: remarksTop - 18, size: 10.5, font: regular, color: BLACK,
   });
-  page.drawText('2)brokerage deduction will not be accepted in bill payment', {
+  page.drawText('2) Brokerage deduction will not be accepted in bill payment', {
     x: 43, y: remarksTop - 36, size: 10.5, font: regular, color: BLACK,
   });
   page.drawText('So please confirm us by duly signed and stamped by you for our records', {

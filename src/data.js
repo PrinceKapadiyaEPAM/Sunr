@@ -49,17 +49,20 @@ export function getMissingFieldLabels(contract) {
   return FIELDS.filter(({ id }) => !String(contract[id] ?? '').trim()).map(({ label }) => label);
 }
 
-export function createPdfFilename(contract, index) {
-  const contractNumber = String(contract.contractNo ?? '').trim();
-  const seller = String(contract.sellerName ?? '').trim();
-  const rawName = [contractNumber && `Contract-${contractNumber}`, seller, `row-${index + 1}`]
-    .filter(Boolean)
-    .join('-');
-  const safeName = rawName
+export function getSelectedRows(rows, selectedRowNumbers) {
+  return rows.filter(({ _rowNumber }) => selectedRowNumbers.has(_rowNumber));
+}
+
+export function createPdfFilename(contract) {
+  const toSafeSegment = (value) => String(value ?? '')
+    .trim()
     .normalize('NFKD')
-    .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100);
-  return `${safeName || `contract-${index + 1}`}.pdf`;
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9.-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[_\-.]+|[_\-.]+$/g, '')
+    .slice(0, 60);
+  const contractNumber = toSafeSegment(contract.contractNo) || 'unknown';
+  const seller = toSafeSegment(contract.sellerName) || 'unknown';
+  return `${contractNumber}_${seller}.pdf`;
 }
